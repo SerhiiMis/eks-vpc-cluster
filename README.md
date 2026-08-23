@@ -70,17 +70,19 @@ kubectl get nodes -o wide
 Підтвердження працездатності (Скріншоти)
 ```
 
-### 4. Успішне створення VPC та експорт Outputs
+## Підтвердження працездатності (Скріншоти)
 
-![VPS](screenshots/vpc_applied.png)
+### 1. Успішне створення VPC та експорт Outputs
 
-### 5. Успішне створення EKS Кластера
+![VPC](screenshots/vpc_applied.png)
+
+### 2. Успішне створення EKS Кластера
 
 ![EKS](screenshots/eks-vpc-cluster.png)
 
-### 6. Перевірка доступності Worker Nodes у статусі Ready
+### 3. Перевірка доступності Worker Nodes у статусі Ready
 
-![Worker Nodes](screenshots/kubectl_nodes.png)
+![Nodes](screenshots/kubectl_nodes.png)
 
 Видалення інфраструктури (Cleanup)
 Увага: Для коректного очищення ресурсів порядок видалення має бути строго зворотним: спочатку видаляється EKS, потім VPC.
