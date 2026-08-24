@@ -1,0 +1,23 @@
+global:
+  domain: argocd.local
+
+server:
+  service:
+    type: ClusterIP
+  extraArgs:
+    - --insecure
+
+configs:
+  params:
+    server.insecure: true
+    timeout.reconciliation: 180s
+  rbac:
+    policy.default: role:admin
+    policy.csv: |
+      g, admin, role:admin
+
+crds:
+  install: true
+
+applicationSet:
+  enabled: true

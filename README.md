@@ -1,102 +1,118 @@
-# AWS VPC and EKS Infrastructure with Terraform
+# GitOps Deployment with Argo CD and Terraform on AWS EKS
 
-Цей репозиторій містить модульну інфраструктуру для розгортання мережі (VPC) та Kubernetes-кластера (EKS) в AWS з використанням окремих конфігурацій та `terraform_remote_state`.
+Цей проєкт реалізує автоматизоване розгортання Argo CD в AWS EKS за допомогою Terraform (Helm-провайдер) та налаштування GitOps-пайплайну за допомогою Argo CD `ApplicationSet`.
+
+## Репозиторій маніфестів GitOps
+
+- **GitOps Repository:** [https://github.com/SerhiiMis/goit-argo](https://github.com/SerhiiMis/goit-argo)
+
+---
 
 ## Структура проєкту
 
 ```text
 eks-vpc-cluster/
-├── vpc/
-│   ├── main.tf
-│   ├── variables.tf
-│   ├── outputs.tf
-│   ├── terraform.tf
-│   └── backend.tf
-├── eks/
-│   ├── main.tf
-│   ├── variables.tf
-│   ├── outputs.tf
-│   ├── terraform.tf
-│   ├── backend.tf
-│   └── data.tf
+├── vpc/                    # Terraform конфігурація AWS VPC
+├── eks/                    # Terraform конфігурація EKS Cluster та Node Groups
+├── terraform/
+│   └── argocd/
+│       ├── main.tf         # Helm release Argo CD та ApplicationSet
+│       ├── variables.tf
+│       ├── provider.tf
+│       ├── outputs.tf
+│       ├── terraform.tf
+│       ├── backend.tf
+│       └── values/
+│           └── argocd-values.yaml
+├── screenshots/
+│   ├── argocd_pods.png
+│   ├── argocd_applications.png
+│   ├── argocd_ui.png
+│   └── nginx_browser.png
 └── README.md
 ```
 
-## Архітектурні особливості та Node Groups
+## Інструкція запуску
 
-### 1. Мережева ізоляція (VPC):
-
-- Використано офіційний модуль terraform-aws-modules/vpc/aws.
-
-- Публічні підмережі містять Internet Gateway та NAT Gateway.
-
-- Приватні підмережі призначені для EKS Control Plane та Worker Nodes.
-
-- Стан мережі експортується у віддалений S3 backend (vpc/terraform.tfstate).
-
-### 2. Кластер EKS та Node Groups:
-
-- Використано офіційний модуль terraform-aws-modules/eks/aws (v20+).
-
-- Отримання ID підмереж та VPC реалізовано через data.terraform_remote_state.vpc.
-
-- cpu-nodes (t3.medium): робоча група для загальносистемних компонентів та CPU-навантажень.
-
-- gpu-nodes (t3.large): виділена група для ML-workload ізоляції з taint workload=gpu:NoSchedule (у навчальному середовищі використано тип t3.large для мінімізації витрат замість дорогих GPU-інстансів g4dn).
-
-## Інструкція з розгортання
-
-### 1. Розгортання VPC
+### 1. Розгортання Argo CD через Terraform
 
 ```bash
-cd vpc
+cd terraform/argocd
 terraform init
 terraform apply -auto-approve
 ```
 
-### 2. Розгортання EKS Cluster
+### 2. Перевірка статусу Pod-ів Argo CD
 
 ```bash
-cd ../eks
-terraform init
-terraform apply -auto-approve
+kubectl get pods -n infra-tools
 ```
 
-### 3. Підключення та перевірка через kubectl
+### 3. Доступ до Argo CD UI
+
+#### 1. Отримання пароля адміністратора admin:
 
 ```bash
-aws eks --region eu-central-1 update-kubeconfig --name mlops-eks-cluster
-kubectl get nodes -o wide
-Підтвердження працездатності (Скріншоти)
+kubectl -n infra-tools get secret argocd-initial-admin-secret -o jsonpath="{.data.password}" | base64 -d
 ```
+
+#### 2. Прокидання порту сервісу:
+
+```bash
+kubectl port-forward svc/argo-cd-argocd-server -n infra-tools 8080:443
+```
+
+#### 3. Вхід: https://localhost:8080 (User: admin).
+
+### 4. Перевірка GitOps-деплою (ApplicationSet та demo-nginx)
+
+```bash
+# Перевірка згенерованих Applications
+kubectl get applications -n infra-tools
+
+# Перевірка ресурсів у namespace application
+kubectl get deploy,pods -n application
+```
+
+### 5. Перевірка роботи демо-застосунку
+
+```bash
+kubectl -n application port-forward deployment/demo-nginx 8081:80
+```
+
+## Відкрийте http://localhost:8081 у браузері для перегляду сторінки Nginx.
 
 ## Підтвердження працездатності (Скріншоти)
 
-### 1. Успішне створення VPC та експорт Outputs
+### 1. Pod-и Argo CD у namespace infra-tools
 
-![VPC](screenshots/vpc_applied.png)
+![Pods](screenshots/argocd_pods.png)
 
-### 2. Успішне створення EKS Кластера
+### 2. Згенеровані Argo CD Applications та поди demo-nginx
 
-![EKS](screenshots/eks-vpc-cluster.png)
+![Applications](screenshots/argocd_applications.png)
 
-### 3. Перевірка доступності Worker Nodes у статусі Ready
+### 3. Вебінтерфейс Argo CD UI (Статус Synced / Healthy)
 
-![Nodes](screenshots/kubectl_nodes.png)
+![UI](screenshots/argocd_ui.png)
+
+### 4. Демо-застосунок Nginx, відкритий через port-forward (localhost:8081)
+
+![Nginx](screenshots/nginx_browser.png)
 
 Видалення інфраструктури (Cleanup)
-Увага: Для коректного очищення ресурсів порядок видалення має бути строго зворотним: спочатку видаляється EKS, потім VPC.
-
-## 1. Видалення EKS
+Для уникнення зайвих витрат в AWS видаляйте інфраструктуру у зворотному порядку:
 
 ```bash
-cd eks
+# 1. Видалення Argo CD
+cd terraform/argocd
 terraform destroy -auto-approve
-```
 
-## 2. Видалення VPC
+# 2. Видалення EKS
+cd ../../eks
+terraform destroy -auto-approve
 
-```bash
+# 3. Видалення VPC
 cd ../vpc
 terraform destroy -auto-approve
 ```
