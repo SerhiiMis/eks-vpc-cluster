@@ -2,18 +2,23 @@
 .terraform/
 *.tfstate
 *.tfstate.*
+
+# Sensitive variable & backend configuration files
 *.tfvars
 *.tfvars.json
+backend.hcl
+*.backend.hcl
 
 # Crash log files
 crash.log
 crash.*.log
 
-# Ignore override files
+# Override files
 override.tf
 override.tf.json
 *_override.tf
 *_override.tf.json
 
-# Temporary files
+# Temporary & archive files
 *.zip
+image.png

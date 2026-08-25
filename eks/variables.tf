@@ -25,5 +25,4 @@ variable "cluster_version" {
 variable "s3_bucket" {
   description = "S3 bucket where VPC state is stored"
   type        = string
-  default     = "mlops-tfstate-967121792121"
 }
